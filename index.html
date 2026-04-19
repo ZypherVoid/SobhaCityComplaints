@@ -418,6 +418,7 @@
         <option value="select">Dropdown (choose one)</option>
         <option value="radio">Multiple choice (choose one)</option>
         <option value="checkbox">Checkboxes (choose many)</option>
+        <option value="picture">Picture upload</option>
       </select>
     </div>
     <div id="opt-builder-area"></div>
@@ -588,6 +589,13 @@ function buildSurveyFields() {
     else if (q.type === 'select') inp = `<select id="sq-${q.id}"><option value="">Select...</option>${q.opts.map(o => `<option>${esc(o)}</option>`).join('')}</select>`;
     else if (q.type === 'radio') inp = `<div class="radio-group">${q.opts.map(o => `<label><input type="radio" name="sq-${q.id}" value="${esc(o)}"> ${esc(o)}</label>`).join('')}</div>`;
     else if (q.type === 'checkbox') inp = `<div class="check-group">${q.opts.map((o,i) => `<label><input type="checkbox" id="sq-${q.id}-${i}" value="${esc(o)}"> ${esc(o)}</label>`).join('')}</div>`;
+    else if (q.type === 'picture') inp = `<input type="file" id="sq-${q.id}" accept="image/*" style="padding:6px 0;border:none;background:transparent">
+      <div id="sq-${q.id}-preview" style="margin-top:8px"></div>
+      <script>document.getElementById('sq-${q.id}').onchange=function(){
+        const f=this.files[0];const prev=document.getElementById('sq-${q.id}-preview');
+        if(f){const r=new FileReader();r.onload=e=>prev.innerHTML='<img src="'+e.target.result+'" style="max-width:100%;max-height:200px;border-radius:8px;border:0.5px solid var(--border)">';r.readAsDataURL(f);}
+        else prev.innerHTML='';
+      };<\/script>`;
     return `<div class="field"><label>${esc(q.text)}</label>${inp}</div>`;
   }).join('');
   const la = document.getElementById('submit-link-area');
@@ -602,7 +610,8 @@ function getSurveyAnswers() {
     if (['text','textarea','select'].includes(q.type)) { const el = document.getElementById('sq-'+q.id); ans = el ? el.value : ''; }
     else if (q.type === 'radio') { const s = document.querySelector(`input[name="sq-${q.id}"]:checked`); ans = s ? s.value : ''; }
     else if (q.type === 'checkbox') ans = q.opts.filter((_,i) => { const el = document.getElementById(`sq-${q.id}-${i}`); return el && el.checked; }).join(', ');
-    return {question: q.text, answer: ans};
+    else if (q.type === 'picture') { const el = document.getElementById('sq-'+q.id); ans = el && el.files[0] ? el.files[0].name : ''; const prev = document.getElementById('sq-'+q.id+'-preview'); if(prev&&prev.querySelector('img')) ans = prev.querySelector('img').src; }
+    return {question: q.text, answer: ans, isPicture: q.type==='picture'};
   });
 }
 
@@ -678,7 +687,7 @@ function openDetail(id, isAdmin) {
       ${p.answers.filter(a=>a.answer).map(a=>`
         <div style="margin-bottom:10px">
           <div style="font-size:12px;color:var(--text2);margin-bottom:2px">${esc(a.question)}</div>
-          <div style="font-size:14px;color:var(--text)">${esc(a.answer)}</div>
+          ${a.isPicture && a.answer.startsWith('data:') ? `<img src="${a.answer}" style="max-width:100%;max-height:220px;border-radius:8px;border:0.5px solid var(--border);margin-top:4px">` : `<div style="font-size:14px;color:var(--text)">${esc(a.answer)}</div>`}
         </div>`).join('')}` : ''}
     ${isAdmin ? `<hr><button class="btn btn-danger" style="font-size:13px" onclick="deletePost(${p.id})">Delete complaint</button>` : ''}
   `;
